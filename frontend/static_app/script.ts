@@ -4,7 +4,7 @@
 // On localhost: uses explicit 'http://127.0.0.1:8000/api'
 const API_BASE_URL = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost' || window.location.protocol === 'file:')
     ? 'http://127.0.0.1:8000/api'
-    : 'https://nexuxbackend.onrender.com/api'; // Point to Render Backend explicitly
+    : 'https://classbridge-backend-bqj3.onrender.com/api'; // Point to Render Backend explicitly
 
 // Check if running from file:// which breaks OAuth
 if (window.location.protocol === 'file:') {
@@ -137,7 +137,7 @@ function restoreAuthState() {
 const translations = {
     en: {
         login_welcome: "Welcome to Noble Nexus",
-        login_subtitle: "Sign in to the Noble Nexus Portal",
+        login_subtitle: "Sign in to Class Bridge",
         label_username: "Email",
         label_password: "Password",
         link_forgot_password: "Forgot Password?",
@@ -2815,9 +2815,9 @@ function selectLoginRole(role: string) {
 
     const roleIcon = document.getElementById('login-role-icon');
     const iconMap: { [key: string]: string } = {
-        'Student': 'school',
-        'Teacher': 'person',
-        'Parent': 'family_restroom',
+        'Student': 'backpack',
+        'Teacher': 'school',
+        'Parent': 'home',
         'Principal': 'account_balance',
         'Admin': 'admin_panel_settings'
     };
@@ -6296,7 +6296,6 @@ window.saveGeneratedQuiz = async function () {
 
         if (res.ok) {
             alert("Quiz Saved to Course Successfully!");
-            bootstrap.Modal.getInstance(document.getElementById('generateQuizModal')).hide();
             // Reset modal state
             document.getElementById('quiz-result-container').classList.add('d-none');
             (document.getElementById('toggle-quiz-answers') as HTMLInputElement).checked = false;
@@ -6426,7 +6425,7 @@ let whiteboardManager = {
 
         // Explicit override if needed based on API_BASE_URL logic
         if (API_BASE_URL.includes('onrender')) {
-            wsUrl = 'wss://backend1-bzh1.onrender.com/ws/whiteboard';
+            wsUrl = 'wss://classbridge-backend-bqj3.onrender.com/ws/whiteboard';
         }
 
         this.socket = new WebSocket(wsUrl);
@@ -8741,142 +8740,7 @@ function loadReportCardsView() {
 }
 
 function showLessonPlanner() {
-    // 1. Create Modal HTML dynamically
-    const modalId = 'lessonPlannerModal';
-    let modalEl = document.getElementById(modalId);
-
-    if (modalEl) {
-        modalEl.remove(); // Clean up existing
-    }
-
-    const modalHTML = `
-    <div class="modal fade" id="${modalId}" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fw-bold">
-                        <span class="material-icons align-middle me-2">psychology</span> AI Lesson Planner
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <form id="lesson-plan-form">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Subject</label>
-                                <select class="form-select" name="subject" required>
-                                    <option value="Mathematics">Mathematics</option>
-                                    <option value="Science">Science</option>
-                                    <option value="History">History</option>
-                                    <option value="English Literature">English Literature</option>
-                                    <option value="Computer Science">Computer Science</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Grade Level</label>
-                                <select class="form-select" name="grade_level" required>
-                                    <option value="Grade 1">Grade 1</option>
-                                    <option value="Grade 2">Grade 2</option>
-                                    <option value="Grade 3">Grade 3</option>
-                                    <option value="Grade 4">Grade 4</option>
-                                    <option value="Grade 5">Grade 5</option>
-                                    <option value="Grade 6">Grade 6</option>
-                                    <option value="Grade 7">Grade 7</option>
-                                    <option value="Grade 8">Grade 8</option>
-                                    <option value="Grade 9">Grade 9</option>
-                                    <option value="Grade 10">Grade 10</option>
-                                    <option value="Grade 11">Grade 11</option>
-                                    <option value="Grade 12">Grade 12</option>
-                                </select>
-                            </div>
-                            <div class="col-md-8">
-                                <label class="form-label fw-bold">Topic</label>
-                                <input type="text" class="form-control" name="topic" placeholder="e.g., Photosynthesis, Quadratic Equations, The Civil War" required>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label fw-bold">Duration</label>
-                                <select class="form-select" name="duration">
-                                    <option value="30 minutes">30 Minutes</option>
-                                    <option value="45 minutes" selected>45 Minutes</option>
-                                    <option value="60 minutes">60 Minutes</option>
-                                    <option value="90 minutes">90 Minutes</option>
-                                </select>
-                            </div>
-                        </div>
-                        
-                        <div class="d-grid mt-4">
-                            <button type="submit" class="btn btn-primary-custom py-2 fw-bold">
-                                <span class="material-icons align-middle me-2">auto_awesome</span> Generate Lesson Plan
-                            </button>
-                        </div>
-                    </form>
-
-                    <div id="lesson-plan-result" class="mt-4 d-none">
-                        <hr>
-                        <h5 class="fw-bold mb-3 text-success">Generated Plan</h5>
-                        <div class="p-4 bg-light rounded-3 border" style="max-height: 400px; overflow-y: auto; white-space: pre-wrap;" id="lesson-plan-content"></div>
-                        <button class="btn btn-outline-dark w-100 mt-3" onclick="alert('PDF Export coming soon!')">
-                            <span class="material-icons align-middle me-2">download</span> Save as PDF
-                        </button>
-                    </div>
-
-                     <div id="lesson-plan-loading" class="text-center mt-5 d-none">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">Loading...</span>
-                        </div>
-                        <p class="mt-2 text-muted">Consulting with AI Curriculum Expert...</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    `;
-
-    document.body.insertAdjacentHTML('beforeend', modalHTML);
-    const modal = new bootstrap.Modal(document.getElementById(modalId));
-    modal.show();
-
-    // Handle Form Submit
-    document.getElementById('lesson-plan-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const formData = new FormData(e.target as HTMLFormElement);
-
-        // UI updates
-        document.getElementById('lesson-plan-form').classList.add('d-none');
-        document.getElementById('lesson-plan-loading').classList.remove('d-none');
-        document.getElementById('lesson-plan-result').classList.add('d-none');
-
-        try {
-            const data = Object.fromEntries(formData.entries());
-            const response = await fetchAPI('/ai/generate-lesson-plan', {
-                method: 'POST',
-                body: JSON.stringify(data)
-            });
-
-            if (response.ok) {
-                const result = await response.json();
-                const contentDiv = document.getElementById('lesson-plan-content') as HTMLInputElement;
-                // Basic markdown cleanup for display
-                let formatted = result.plan_markdown
-                    .replace(/^# (.*$)/gim, '<h2 class="h4 border-bottom pb-2">$1</h2>')
-                    .replace(/^## (.*$)/gim, '<h3 class="h5 mt-3 fw-bold">$1</h3>')
-                    .replace(/^\- (.*$)/gim, '• $1');
-
-                contentDiv.innerHTML = formatted;
-
-                document.getElementById('lesson-plan-result').classList.remove('d-none');
-            } else {
-                alert("Failed to generate plan. Please try again.");
-                document.getElementById('lesson-plan-form').classList.remove('d-none');
-            }
-        } catch (error) {
-            console.error(error);
-            alert("Error connecting to AI service.");
-            document.getElementById('lesson-plan-form').classList.remove('d-none');
-        } finally {
-            document.getElementById('lesson-plan-loading').classList.add('d-none');
-        }
-    });
+    switchView('lesson-planner-view');
 }
 
 function showSyllabusDetail(subject) {

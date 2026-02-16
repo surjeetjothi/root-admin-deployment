@@ -1,0 +1,74 @@
+Login Failed: User p_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User P_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User p_student_g1_1 not found
+Login Failed: User parent_g1 not found
+Login Failed: User parent_g1 not found
+Login Failed: User parent_g1 not found
+Login Failed: User parent_g1 not found
+Login Failed: User parent_g1 not found
+Login Failed: Role mismatch for admin. DB=Admin, Req=finance_admin
+Login Failed: Role mismatch for admin. DB=Admin, Req=finance_admin
+Login Failed: User financeadmin not found
+Login Failed: User financeadmin not found
+Login Failed: User financeadmin not found
+Login Failed: User financeadmin not found
+Login Failed: User finace admin not found
+Login Failed: User teacher_g1_1 not found
+Login Failed: User teacher_g1_1 not found
+Login Failed: User teacher_g1_1 not found
+Login Failed: User teacher_g1_1 not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: User student1grade1@gmail.com not found
+Login Failed: Role mismatch for student1grade1@gmail.com. DB=Student, Req=Teacher
+Login Failed: Role mismatch for student1grade1@gmail.com. DB=Student, Req=Teacher
+Login Failed: Role mismatch for student1grade1@gmail.com. DB=Student, Req=Teacher
+Login Failed: Role mismatch for student1grade1@gmail.com. DB=Student, Req=Teacher
+Login Failed: Role mismatch for student1grade1@gmail.com. DB=Student, Req=Teacher
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found
+Login Failed: User info@noblenexus-ie.com not found

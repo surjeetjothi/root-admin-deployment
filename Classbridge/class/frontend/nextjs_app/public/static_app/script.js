@@ -2496,6 +2496,9 @@ function switchView(viewId, updateHistory = true) {
     if (viewId === 'parent-progress-card-view') {
         if (typeof loadParentProgressCardView === 'function') loadParentProgressCardView();
     }
+    if (viewId === 'parent-exam-schedule-view') {
+        if (typeof loadParentExamScheduleView === 'function') loadParentExamScheduleView();
+    }
     if (viewId === 'assignment-view-view') {
         if (typeof loadAssignments === 'function') loadAssignments();
     }
@@ -3637,6 +3640,8 @@ function getSidebarConfig(role) {
         return [
             // 0. Dashboard
             { label: 'sidebar_dashboard', icon: 'dashboard', view: 'teacher-view', onClick: () => handleTeacherViewToggle('teacher-view') },
+            // Academic Management (Exam schedules live here)
+            { label: 'sidebar_academic_progress', icon: 'auto_stories', view: 'academics-view', onClick: () => { switchView('academics-view'); renderAcademicsDashboard(); } },
             // 1. Timetable
             {
                 label: 'sidebar_timetable', icon: 'schedule', id: 'cat-timetable',
@@ -6231,7 +6236,6 @@ window.saveGeneratedQuiz = function () {
             });
             if (res.ok) {
                 alert("Quiz Assigned Successfully!");
-                bootstrap.Modal.getInstance(document.getElementById('generateQuizModal')).hide();
                 // Reset
                 document.getElementById('quiz-result-container').classList.add('d-none');
 
@@ -9090,42 +9094,451 @@ function loadAssignmentsView() {
 }
 function loadExamsView() {
     const container = document.getElementById('academic-content-area');
+    const isAdmin = ['Principal', 'Admin', 'Tenant_Admin', 'Root_Super_Admin', 'Super Admin'].includes(appState.role || '');
     container.innerHTML = `
         <div class="p-4 h-100">
-            <h4 class="fw-bold text-primary mb-4 border-bottom pb-3">Exams & Grading</h4>
-            
-            <div class="alert alert-warning">
-                <span class="material-icons align-middle me-2">construction</span>
-                Exam scheduling and automated grading features are currently being upgraded.
+            <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+                <h4 class="fw-bold text-primary m-0">Exam Schedule</h4>
+                <button class="btn btn-outline-secondary btn-sm" onclick="loadExamSchedulesViewRefresh()">
+                    <span class="material-icons align-middle fs-6 me-1">refresh</span> Refresh
+                </button>
             </div>
-            
-            <div class="row g-4">
-                <div class="col-md-6">
-                    <div class="card mb-3 h-100">
-                        <div class="card-header fw-bold bg-white">Mid-Term Exams</div>
-                        <div class="card-body">
-                            <p>Upcoming Schedule:</p>
-                            <ul class="list-unstyled">
-                                <li class="mb-2"><strong>Math:</strong> Nov 15</li>
-                                <li class="mb-2"><strong>Science:</strong> Nov 16</li>
-                                <li class="mb-2"><strong>English:</strong> Nov 17</li>
-                            </ul>
-                            <button class="btn btn-outline-dark btn-sm w-100">Edit Schedule</button>
-                        </div>
-                    </div>
+
+            ${isAdmin ? `
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white d-flex align-items-center justify-content-between">
+                    <div class="fw-bold">Create Exam Schedule</div>
+                    <span class="badge bg-light text-secondary border">Exam Planning</span>
                 </div>
-                 <div class="col-md-6">
-                    <div class="card mb-3 h-100">
-                        <div class="card-header fw-bold bg-white">Gradebook</div>
-                        <div class="card-body d-flex flex-column justify-content-center align-items-center">
-                            <span class="material-icons fs-1 text-secondary mb-2">table_view</span>
-                            <button class="btn btn-primary-custom" onclick="alert('Opening Gradebook spreadsheet...')">Open Master Gradebook</button>
+                <div class="card-body">
+                    <form onsubmit="event.preventDefault(); createExamSchedule();">
+                        <div class="row g-3">
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Title</label>
+                                <input id="exam-title" class="form-control" placeholder="Midterm, Final, Unit Test" required>
+                            </div>
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Subject</label>
+                                <input id="exam-subject" class="form-control" placeholder="Mathematics" required>
+                            </div>
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Grade</label>
+                                <select id="exam-grade-level" class="form-select" required></select>
+                            </div>
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Section</label>
+                                <select id="exam-section-id" class="form-select"></select>
+                                <div class="form-text">Leave as All Sections if not specific.</div>
+                            </div>
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Date</label>
+                                <input id="exam-date" type="date" class="form-control" required>
+                            </div>
+                            <div class="col-lg-2 col-md-3">
+                                <label class="form-label">Start Time</label>
+                                <input id="exam-start-time" type="time" class="form-control">
+                            </div>
+                            <div class="col-lg-2 col-md-3">
+                                <label class="form-label">End Time</label>
+                                <input id="exam-end-time" type="time" class="form-control">
+                            </div>
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Venue</label>
+                                <input id="exam-venue" class="form-control" placeholder="Main Hall">
+                            </div>
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Items Required</label>
+                                <input id="exam-instructions" class="form-control" placeholder="Calculator, geometry box">
+                            </div>
+                            <div class="col-lg-4 col-md-6">
+                                <label class="form-label">Teacher</label>
+                                <select id="exam-teacher-id" class="form-select"></select>
+                                <div class="form-text">Optional: assign a lead teacher.</div>
+                            </div>
+                            <div class="col-lg-8 col-md-12">
+                                <label class="form-label">Notification Message</label>
+                                <input id="exam-notification-message" class="form-control" placeholder="Arrive 15 minutes early.">
+                                <div class="form-text">Sent along with the schedule if Notify is enabled.</div>
+                            </div>
+                            <div class="col-lg-4 col-md-12 d-flex align-items-end justify-content-between gap-3">
+                                <div class="form-check mt-2">
+                                    <input id="exam-notify" class="form-check-input" type="checkbox" checked>
+                                    <label class="form-check-label" for="exam-notify">Notify Students/Parents/Teachers</label>
+                                </div>
+                                <button class="btn btn-primary-custom ms-auto">Create Schedule</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            ` : ''}
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">Scheduled Exams</div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4">Title</th>
+                                <th>Subject</th>
+                                <th>Grade</th>
+                                <th>Section</th>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Venue</th>
+                                <th>Items Required</th>
+                                <th>Teacher</th>
+                                ${isAdmin ? '<th class="text-end pe-3">Actions</th>' : ''}
+                            </tr>
+                        </thead>
+                        <tbody id="exam-schedules-table-body">
+                            <tr><td class="ps-4 text-muted" colspan="${isAdmin ? '10' : '9'}">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="modal fade" id="examScheduleEditModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Edit Exam Schedule</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" id="edit-exam-id">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label">Title</label>
+                                    <input id="edit-exam-title" class="form-control">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Subject</label>
+                                    <input id="edit-exam-subject" class="form-control">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Grade</label>
+                                    <select id="edit-exam-grade-level" class="form-select"></select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Section</label>
+                                    <select id="edit-exam-section-id" class="form-select"></select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Date</label>
+                                    <input id="edit-exam-date" type="date" class="form-control">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Start Time</label>
+                                    <input id="edit-exam-start-time" type="time" class="form-control">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">End Time</label>
+                                    <input id="edit-exam-end-time" type="time" class="form-control">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Venue</label>
+                                    <input id="edit-exam-venue" class="form-control">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Items Required</label>
+                                    <input id="edit-exam-instructions" class="form-control">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Teacher</label>
+                                    <select id="edit-exam-teacher-id" class="form-select"></select>
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label">Notification Message (Optional)</label>
+                                    <input id="edit-exam-notification-message" class="form-control" placeholder="Optional message to send with update">
+                                </div>
+                                <div class="col-md-12">
+                                    <div class="form-check">
+                                        <input id="edit-exam-notify" class="form-check-input" type="checkbox">
+                                        <label class="form-check-label" for="edit-exam-notify">Notify Students/Parents/Teachers</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button class="btn btn-primary-custom" onclick="saveExamScheduleEdit()">Save Changes</button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
     `;
+
+    if (isAdmin) {
+        populateExamScheduleFormOptions();
+        loadExamSchedulesAdmin();
+    } else {
+        loadExamSchedulesMy();
+    }
+}
+
+let examSchedulesCache = [];
+let examScheduleOptionsCache = { sections: [], teachers: [] };
+
+function loadExamSchedulesViewRefresh() {
+    const isAdmin = ['Principal', 'Admin', 'Tenant_Admin', 'Root_Super_Admin', 'Super Admin'].includes(appState.role || '');
+    if (isAdmin) loadExamSchedulesAdmin();
+    else loadExamSchedulesMy();
+}
+
+function formatExamDate(dateStr) {
+    if (!dateStr) return '-';
+    try {
+        return new Date(dateStr).toLocaleDateString();
+    } catch {
+        return dateStr;
+    }
+}
+
+function formatExamTime(start, end) {
+    if (!start && !end) return '-';
+    if (start && end) return `${start} - ${end}`;
+    return start || end || '-';
+}
+
+async function populateExamScheduleFormOptions() {
+    const gradeSelect = document.getElementById('exam-grade-level');
+    const editGradeSelect = document.getElementById('edit-exam-grade-level');
+    if (gradeSelect && !gradeSelect.dataset.populated) {
+        gradeSelect.innerHTML = '<option value="">Select Grade</option>' + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">Grade ${i + 1}</option>`).join('');
+        gradeSelect.dataset.populated = '1';
+    }
+    if (editGradeSelect && !editGradeSelect.dataset.populated) {
+        editGradeSelect.innerHTML = '<option value="">Select Grade</option>' + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">Grade ${i + 1}</option>`).join('');
+        editGradeSelect.dataset.populated = '1';
+    }
+
+    try {
+        const sectionsRes = await fetchAPI('/sections');
+        if (sectionsRes.ok) {
+            examScheduleOptionsCache.sections = await sectionsRes.json();
+        }
+    } catch (e) {
+        console.warn('Failed to load sections', e);
+    }
+    try {
+        const teachersRes = await fetchAPI('/students/all');
+        if (teachersRes.ok) {
+            const users = await teachersRes.json();
+            examScheduleOptionsCache.teachers = (users || []).filter(u => u.role === 'Teacher');
+        }
+    } catch (e) {
+        console.warn('Failed to load teachers', e);
+    }
+
+    const sectionSelect = document.getElementById('exam-section-id');
+    const editSectionSelect = document.getElementById('edit-exam-section-id');
+    if (sectionSelect) {
+        sectionSelect.innerHTML = '<option value="">All Sections</option>' +
+            examScheduleOptionsCache.sections.map(s => `<option value="${s.id}">${s.name} (Grade ${s.grade_level})</option>`).join('');
+    }
+    if (editSectionSelect) {
+        editSectionSelect.innerHTML = '<option value="">All Sections</option>' +
+            examScheduleOptionsCache.sections.map(s => `<option value="${s.id}">${s.name} (Grade ${s.grade_level})</option>`).join('');
+    }
+
+    const teacherSelect = document.getElementById('exam-teacher-id');
+    const editTeacherSelect = document.getElementById('edit-exam-teacher-id');
+    if (teacherSelect) {
+        teacherSelect.innerHTML = '<option value="">Unassigned</option>' +
+            examScheduleOptionsCache.teachers.map(t => `<option value="${t.id}">${t.name || t.id}</option>`).join('');
+    }
+    if (editTeacherSelect) {
+        editTeacherSelect.innerHTML = '<option value="">Unassigned</option>' +
+            examScheduleOptionsCache.teachers.map(t => `<option value="${t.id}">${t.name || t.id}</option>`).join('');
+    }
+}
+
+async function createExamSchedule() {
+    const payload = {
+        title: document.getElementById('exam-title').value.trim(),
+        subject: document.getElementById('exam-subject').value.trim(),
+        grade_level: parseInt(document.getElementById('exam-grade-level').value, 10),
+        section_id: document.getElementById('exam-section-id').value || null,
+        date: document.getElementById('exam-date').value,
+        start_time: document.getElementById('exam-start-time').value || null,
+        end_time: document.getElementById('exam-end-time').value || null,
+        venue: document.getElementById('exam-venue').value || null,
+        instructions: document.getElementById('exam-instructions').value || null,
+        teacher_id: document.getElementById('exam-teacher-id').value || null,
+        notify: document.getElementById('exam-notify').checked,
+        notification_message: document.getElementById('exam-notification-message').value || null
+    };
+    if (!payload.title || !payload.subject || !payload.grade_level || !payload.date) {
+        alert('Please fill in Title, Subject, Grade, and Date.');
+        return;
+    }
+    try {
+        const res = await fetchAPI('/exam-schedules', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            alert('Exam schedule created.');
+            loadExamSchedulesAdmin();
+        } else {
+            const err = await res.json();
+            alert(`Failed to create schedule: ${err.detail || 'Unknown error'}`);
+        }
+    } catch (e) {
+        console.error(e);
+        alert('Network error.');
+    }
+}
+
+async function loadExamSchedulesAdmin() {
+    const tbody = document.getElementById('exam-schedules-table-body');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td class="ps-4 text-muted" colspan="10">Loading...</td></tr>';
+    try {
+        const res = await fetchAPI('/exam-schedules/all');
+        if (res.ok) {
+            const rows = await res.json();
+            examSchedulesCache = rows || [];
+            tbody.innerHTML = renderExamScheduleRows(examSchedulesCache, true);
+            if (!examSchedulesCache.length) {
+                tbody.innerHTML = '<tr><td class="ps-4 text-muted" colspan="10">No schedules yet.</td></tr>';
+            }
+        } else {
+            tbody.innerHTML = '<tr><td class="ps-4 text-danger" colspan="10">Failed to load schedules.</td></tr>';
+        }
+    } catch (e) {
+        console.error(e);
+        tbody.innerHTML = '<tr><td class="ps-4 text-danger" colspan="10">Network error.</td></tr>';
+    }
+}
+
+async function loadExamSchedulesMy() {
+    const tbody = document.getElementById('exam-schedules-table-body');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td class="ps-4 text-muted" colspan="9">Loading...</td></tr>';
+    try {
+        const res = await fetchAPI('/exam-schedules/my');
+        if (res.ok) {
+            const rows = await res.json();
+            examSchedulesCache = rows || [];
+            tbody.innerHTML = renderExamScheduleRows(examSchedulesCache, false);
+            if (!examSchedulesCache.length) {
+                tbody.innerHTML = '<tr><td class="ps-4 text-muted" colspan="9">No schedules yet.</td></tr>';
+            }
+        } else {
+            tbody.innerHTML = '<tr><td class="ps-4 text-danger" colspan="9">Failed to load schedules.</td></tr>';
+        }
+    } catch (e) {
+        console.error(e);
+        tbody.innerHTML = '<tr><td class="ps-4 text-danger" colspan="9">Network error.</td></tr>';
+    }
+}
+
+function renderExamScheduleRows(rows, showActions) {
+    return rows.map(r => {
+        const sectionName = r.section_name || '-';
+        const teacherName = r.teacher_name || r.teacher_id || '-';
+        const actions = showActions
+            ? `<td class="text-end pe-3">
+                   <button class="btn btn-sm btn-outline-primary me-2" onclick="openExamScheduleEditModal(${r.id})">Edit</button>
+                   <button class="btn btn-sm btn-outline-secondary" onclick="notifyExamSchedule(${r.id})">Notify</button>
+               </td>`
+            : '';
+        return `
+            <tr>
+                <td class="ps-4 fw-bold">${r.title || '-'}</td>
+                <td>${r.subject || '-'}</td>
+                <td>${r.grade_level || '-'}</td>
+                <td>${sectionName}</td>
+                <td>${formatExamDate(r.exam_date)}</td>
+                <td>${formatExamTime(r.start_time, r.end_time)}</td>
+                <td>${r.venue || '-'}</td>
+                <td>${r.instructions || '-'}</td>
+                <td>${teacherName}</td>
+                ${actions}
+            </tr>
+        `;
+    }).join('');
+}
+
+async function openExamScheduleEditModal(id) {
+    const schedule = examSchedulesCache.find(s => s.id === id);
+    if (!schedule) return;
+    await populateExamScheduleFormOptions();
+
+    document.getElementById('edit-exam-id').value = schedule.id;
+    document.getElementById('edit-exam-title').value = schedule.title || '';
+    document.getElementById('edit-exam-subject').value = schedule.subject || '';
+    document.getElementById('edit-exam-grade-level').value = schedule.grade_level || '';
+    document.getElementById('edit-exam-section-id').value = schedule.section_id || '';
+    document.getElementById('edit-exam-date').value = schedule.exam_date || '';
+    document.getElementById('edit-exam-start-time').value = schedule.start_time || '';
+    document.getElementById('edit-exam-end-time').value = schedule.end_time || '';
+    document.getElementById('edit-exam-venue').value = schedule.venue || '';
+    document.getElementById('edit-exam-instructions').value = schedule.instructions || '';
+    document.getElementById('edit-exam-teacher-id').value = schedule.teacher_id || '';
+    document.getElementById('edit-exam-notification-message').value = '';
+    document.getElementById('edit-exam-notify').checked = false;
+
+    const modal = new bootstrap.Modal(document.getElementById('examScheduleEditModal'));
+    modal.show();
+}
+
+async function saveExamScheduleEdit() {
+    const id = document.getElementById('edit-exam-id').value;
+    const payload = {
+        title: document.getElementById('edit-exam-title').value || null,
+        subject: document.getElementById('edit-exam-subject').value || null,
+        grade_level: document.getElementById('edit-exam-grade-level').value ? parseInt(document.getElementById('edit-exam-grade-level').value, 10) : null,
+        section_id: document.getElementById('edit-exam-section-id').value || null,
+        date: document.getElementById('edit-exam-date').value || null,
+        start_time: document.getElementById('edit-exam-start-time').value || null,
+        end_time: document.getElementById('edit-exam-end-time').value || null,
+        venue: document.getElementById('edit-exam-venue').value || null,
+        instructions: document.getElementById('edit-exam-instructions').value || null,
+        teacher_id: document.getElementById('edit-exam-teacher-id').value || null,
+        notify: document.getElementById('edit-exam-notify').checked,
+        notification_message: document.getElementById('edit-exam-notification-message').value || null
+    };
+    try {
+        const res = await fetchAPI(`/exam-schedules/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            const modalEl = document.getElementById('examScheduleEditModal');
+            bootstrap.Modal.getInstance(modalEl).hide();
+            loadExamSchedulesAdmin();
+        } else {
+            const err = await res.json();
+            alert(`Failed to update: ${err.detail || 'Unknown error'}`);
+        }
+    } catch (e) {
+        console.error(e);
+        alert('Network error.');
+    }
+}
+
+async function notifyExamSchedule(id) {
+    const message = prompt('Optional message to include with the notification:') || '';
+    const items = prompt('Items required to bring (optional):') || '';
+    try {
+        const res = await fetchAPI(`/exam-schedules/${id}/notify`, {
+            method: 'POST',
+            body: JSON.stringify({ message: message || null, items_required: items || null, include_teachers: true })
+        });
+        if (res.ok) {
+            alert('Notification sent.');
+        } else {
+            const err = await res.json();
+            alert(`Failed to notify: ${err.detail || 'Unknown error'}`);
+        }
+    } catch (e) {
+        console.error(e);
+        alert('Network error.');
+    }
 }
 function loadReportCardsView() {
     const container = document.getElementById('academic-content-area');
@@ -9178,136 +9591,7 @@ function loadReportCardsView() {
     `;
 }
 function showLessonPlanner() {
-    // 1. Create Modal HTML dynamically
-    const modalId = 'lessonPlannerModal';
-    let modalEl = document.getElementById(modalId);
-    if (modalEl) {
-        modalEl.remove(); // Clean up existing
-    }
-    const modalHTML = `
-    <div class="modal fade" id="${modalId}" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title fw-bold">
-                        <span class="material-icons align-middle me-2">psychology</span> AI Lesson Planner
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <form id="lesson-plan-form">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Subject</label>
-                                <select class="form-select" name="subject" required>
-                                    <option value="Mathematics">Mathematics</option>
-                                    <option value="Science">Science</option>
-                                    <option value="History">History</option>
-                                    <option value="English Literature">English Literature</option>
-                                    <option value="Computer Science">Computer Science</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold">Grade Level</label>
-                                <select class="form-select" name="grade_level" required>
-                                    <option value="Grade 1">Grade 1</option>
-                                    <option value="Grade 2">Grade 2</option>
-                                    <option value="Grade 3">Grade 3</option>
-                                    <option value="Grade 4">Grade 4</option>
-                                    <option value="Grade 5">Grade 5</option>
-                                    <option value="Grade 6">Grade 6</option>
-                                    <option value="Grade 7">Grade 7</option>
-                                    <option value="Grade 8">Grade 8</option>
-                                    <option value="Grade 9">Grade 9</option>
-                                    <option value="Grade 10">Grade 10</option>
-                                    <option value="Grade 11">Grade 11</option>
-                                    <option value="Grade 12">Grade 12</option>
-                                </select>
-                            </div>
-                            <div class="col-md-8">
-                                <label class="form-label fw-bold">Topic</label>
-                                <input type="text" class="form-control" name="topic" placeholder="e.g., Photosynthesis, Quadratic Equations, The Civil War" required>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label fw-bold">Duration</label>
-                                <select class="form-select" name="duration">
-                                    <option value="30 minutes">30 Minutes</option>
-                                    <option value="45 minutes" selected>45 Minutes</option>
-                                    <option value="60 minutes">60 Minutes</option>
-                                    <option value="90 minutes">90 Minutes</option>
-                                </select>
-                            </div>
-                        </div>
-                        
-                        <div class="d-grid mt-4">
-                            <button type="submit" class="btn btn-primary-custom py-2 fw-bold">
-                                <span class="material-icons align-middle me-2">auto_awesome</span> Generate Lesson Plan
-                            </button>
-                        </div>
-                    </form>
-
-                    <div id="lesson-plan-result" class="mt-4 d-none">
-                        <hr>
-                        <h5 class="fw-bold mb-3 text-success">Generated Plan</h5>
-                        <div class="p-4 bg-light rounded-3 border" style="max-height: 400px; overflow-y: auto; white-space: pre-wrap;" id="lesson-plan-content"></div>
-                        <button class="btn btn-outline-dark w-100 mt-3" onclick="alert('PDF Export coming soon!')">
-                            <span class="material-icons align-middle me-2">download</span> Save as PDF
-                        </button>
-                    </div>
-
-                     <div id="lesson-plan-loading" class="text-center mt-5 d-none">
-                        <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">Loading...</span>
-                        </div>
-                        <p class="mt-2 text-muted">Consulting with AI Curriculum Expert...</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    `;
-    document.body.insertAdjacentHTML('beforeend', modalHTML);
-    const modal = new bootstrap.Modal(document.getElementById(modalId));
-    modal.show();
-    // Handle Form Submit
-    document.getElementById('lesson-plan-form').addEventListener('submit', (e) => __awaiter(this, void 0, void 0, function* () {
-        e.preventDefault();
-        const formData = new FormData(e.target);
-        // UI updates
-        document.getElementById('lesson-plan-form').classList.add('d-none');
-        document.getElementById('lesson-plan-loading').classList.remove('d-none');
-        document.getElementById('lesson-plan-result').classList.add('d-none');
-        try {
-            const data = Object.fromEntries(formData.entries());
-            const response = yield fetchAPI('/ai/generate-lesson-plan', {
-                method: 'POST',
-                body: JSON.stringify(data)
-            });
-            if (response.ok) {
-                const result = yield response.json();
-                const contentDiv = document.getElementById('lesson-plan-content');
-                // Basic markdown cleanup for display
-                let formatted = result.plan_markdown
-                    .replace(/^# (.*$)/gim, '<h2 class="h4 border-bottom pb-2">$1</h2>')
-                    .replace(/^## (.*$)/gim, '<h3 class="h5 mt-3 fw-bold">$1</h3>')
-                    .replace(/^\- (.*$)/gim, '• $1');
-                contentDiv.innerHTML = formatted;
-                document.getElementById('lesson-plan-result').classList.remove('d-none');
-            }
-            else {
-                alert("Failed to generate plan. Please try again.");
-                document.getElementById('lesson-plan-form').classList.remove('d-none');
-            }
-        }
-        catch (error) {
-            console.error(error);
-            alert("Error connecting to AI service.");
-            document.getElementById('lesson-plan-form').classList.remove('d-none');
-        }
-        finally {
-            document.getElementById('lesson-plan-loading').classList.add('d-none');
-        }
-    }));
+    switchView('lesson-planner-view');
 }
 function showSyllabusDetail(subject) {
     const detailView = document.getElementById('syllabus-detail-view');
@@ -13362,16 +13646,74 @@ async function loadStudentExams() {
     container.innerHTML = '<div class="col-12 text-center py-5"><div class="spinner-border text-primary"></div><p class="text-muted mt-2">Loading Exams...</p></div>';
 
     try {
-        const res = await fetchAPI('/exams/student/list');
-        if (res.ok) {
-            const exams = await res.json();
-            container.innerHTML = '';
+        const [scheduleRes, pdfRes] = await Promise.all([
+            fetchAPI('/exam-schedules/my'),
+            fetchAPI('/exams/student/list')
+        ]);
 
-            if (exams.length === 0) {
-                container.innerHTML = '<div class="col-12 text-center py-5"><p class="text-muted">No exams scheduled at this moment.</p></div>';
-                return;
-            }
+        let schedules = [];
+        let exams = [];
 
+        if (scheduleRes.ok) {
+            schedules = await scheduleRes.json();
+        }
+        if (pdfRes.ok) {
+            exams = await pdfRes.json();
+        }
+
+        container.innerHTML = '';
+
+        if (!schedules.length && !exams.length) {
+            container.innerHTML = '<div class="col-12 text-center py-5"><p class="text-muted">No exams scheduled at this moment.</p></div>';
+            return;
+        }
+
+        if (schedules.length) {
+            container.innerHTML += `
+                <div class="col-12">
+                    <h4 class="fw-bold mb-3">Exam Schedule</h4>
+                </div>
+            `;
+            schedules.forEach(s => {
+                const html = `
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm h-100 rounded-4">
+                            <div class="card-body p-4">
+                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                    <div class="icon-circle bg-light text-primary">
+                                        <span class="material-icons">event</span>
+                                    </div>
+                                    <span class="badge bg-info text-dark">Scheduled</span>
+                                </div>
+                                <h5 class="fw-bold mb-1">${s.title || 'Exam'}</h5>
+                                <p class="text-muted small mb-2">${s.subject || ''}</p>
+                                <div class="small text-muted mb-1">
+                                    <span class="material-icons fs-6 me-1">calendar_today</span>
+                                    ${formatExamDate(s.exam_date)}
+                                </div>
+                                <div class="small text-muted mb-1">
+                                    <span class="material-icons fs-6 me-1">schedule</span>
+                                    ${formatExamTime(s.start_time, s.end_time)}
+                                </div>
+                                <div class="small text-muted mb-1">
+                                    <span class="material-icons fs-6 me-1">location_on</span>
+                                    ${s.venue || 'TBD'}
+                                </div>
+                                ${s.instructions ? `<div class="small text-muted"><span class="material-icons fs-6 me-1">checklist</span>${s.instructions}</div>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += html;
+            });
+        }
+
+        if (exams.length) {
+            container.innerHTML += `
+                <div class="col-12 mt-4">
+                    <h4 class="fw-bold mb-3">Online PDF Exams</h4>
+                </div>
+            `;
             exams.forEach(exam => {
                 const isSubmitted = exam.submitted === 1;
                 const statusBadge = isSubmitted
@@ -13407,12 +13749,41 @@ async function loadStudentExams() {
                 `;
                 container.innerHTML += html;
             });
-        } else {
-            container.innerHTML = '<p class="text-danger text-center">Failed to load exams.</p>';
         }
     } catch (e) {
         console.error(e);
         container.innerHTML = '<p class="text-danger text-center">Network Error.</p>';
+    }
+}
+
+async function loadParentExamScheduleView() {
+    const tbody = document.getElementById('parent-exam-schedule-body');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td class="ps-4 text-muted" colspan="6">Loading exam schedules...</td></tr>';
+    try {
+        const res = await fetchAPI('/exam-schedules/my');
+        if (res.ok) {
+            const rows = await res.json();
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td class="ps-4 text-muted" colspan="6">No exam schedules available.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map(r => `
+                <tr>
+                    <td class="ps-4">${r.student_name || '-'}</td>
+                    <td class="ps-4 fw-bold">${r.subject || ''} (${r.title || 'Exam'})</td>
+                    <td>${formatExamDate(r.exam_date)}</td>
+                    <td>${formatExamTime(r.start_time, r.end_time)}</td>
+                    <td>${r.venue || '-'}</td>
+                    <td>${r.instructions || '-'}</td>
+                </tr>
+            `).join('');
+        } else {
+            tbody.innerHTML = '<tr><td class="ps-4 text-danger" colspan="6">Failed to load schedules.</td></tr>';
+        }
+    } catch (e) {
+        console.error(e);
+        tbody.innerHTML = '<tr><td class="ps-4 text-danger" colspan="6">Network error.</td></tr>';
     }
 }
 
